@@ -1,66 +1,96 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# RL Transporte de Carga — Backend
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+Notas generales del backend. La idea es leerlas para entender cómo está armado el proyecto, sin entrar en el código.
 
-## About Laravel
+---
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+## ¿Qué es este proyecto?
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+Es el **"cerebro"** del sistema ERP de RL Transporte de Carga. Aquí viven las reglas del negocio (viajes, gastos, liquidaciones, etc.) y es el único que habla con la base de datos.
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+```
+ [ Navegador ]  ←→   [ Laravel ]   ←→  [ MariaDB ]
+   React            este proyecto     base de datos
+ (lo que se ve)   (reglas, datos)    (donde se guarda)
+```
 
-## Learning Laravel
+El frontend (React) está en **otro repositorio**.
 
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework.
+---
 
-You may also try the [Laravel Bootcamp](https://bootcamp.laravel.com), where you will be guided through building a modern Laravel application from scratch.
+## Es una API
 
-If you don't feel like reading, [Laracasts](https://laracasts.com) can help. Laracasts contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
+Este backend **no muestra pantallas**. Solo recibe pedidos y responde datos.
 
-## Laravel Sponsors
+- Una **API** es un conjunto de direcciones (URLs) a las que el frontend le hace pedidos.
+- Las respuestas van en **JSON** (texto con datos ordenados).
+- Todas las direcciones empiezan por `/api/v1/...` (la `v1` es la versión de la API).
 
-We would like to extend our thanks to the following sponsors for funding Laravel development. If you are interested in becoming a sponsor, please visit the [Laravel Partners program](https://partners.laravel.com).
+Ejemplo: el frontend pide `GET /api/v1/auth/me` → Laravel responde con los datos del usuario conectado.
 
-### Premium Partners
+---
 
-- **[Vehikl](https://vehikl.com/)**
-- **[Tighten Co.](https://tighten.co)**
-- **[WebReinvent](https://webreinvent.com/)**
-- **[Kirschbaum Development Group](https://kirschbaumdevelopment.com)**
-- **[64 Robots](https://64robots.com)**
-- **[Curotec](https://www.curotec.com/services/technologies/laravel/)**
-- **[Cyber-Duck](https://cyber-duck.co.uk)**
-- **[DevSquad](https://devsquad.com/hire-laravel-developers)**
-- **[Jump24](https://jump24.co.uk)**
-- **[Redberry](https://redberry.international/laravel/)**
-- **[Active Logic](https://activelogic.com)**
-- **[byte5](https://byte5.de)**
-- **[OP.GG](https://op.gg)**
+## Sanctum — el portero
 
-## Contributing
+**¿Para qué?** Para que nadie pueda pedir información sin haber iniciado sesión.
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+1. El usuario envía su correo/usuario y contraseña (login).
+2. Si son correctos, Sanctum le da al navegador una **cookie** (como una manilla de evento).
+3. En cada pedido siguiente, Sanctum revisa la manilla. Sin ella → "no autorizado".
 
-## Code of Conduct
+Es un paquete **oficial de Laravel**.
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+---
 
-## Security Vulnerabilities
+## Spatie Permission — los roles
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+**¿Para qué?** Para saber **qué tipo de usuario** es cada persona y **qué puede hacer**.
 
-## License
+Roles del sistema:
 
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+| Rol | Qué hace (resumen) |
+|---|---|
+| Administrador | Gestiona todo |
+| Conductor | Registra gastos, novedades y soportes de sus viajes |
+| Propietario | Consulta sus cuentas y liquidaciones |
+
+Laravel no trae dónde guardar roles; Spatie los guarda en tablas propias (`roles`, `permissions`, etc.) y da funciones listas como `assignRole()` o `hasRole()`.
+
+Se eligió porque el requerimiento RF-SEG-002 pide que un usuario pueda tener *"un rol o conjunto de permisos según la configuración"*. Es el paquete de roles más usado en Laravel.
+
+---
+
+## Tecnologías
+
+| Pieza | Versión / detalle |
+|---|---|
+| PHP | 8.2 |
+| Laravel | 12 |
+| Base de datos | MariaDB 10.4 (XAMPP) en local, base `rl_transporte` |
+| Autenticación | Laravel Sanctum (modo cookie) |
+| Roles | spatie/laravel-permission |
+
+---
+
+## Configuración importante (`.env`)
+
+- Idioma: español. Zona horaria: **Bogotá**.
+- `FRONTEND_URL`: dirección del frontend, la única autorizada para hacer pedidos.
+- `ADMIN_*`: datos para crear el primer administrador.
+- El `.env` **no se sube a git** (tiene contraseñas). Se sube `.env.example` como plantilla.
+
+---
+
+## Cómo levantarlo en local
+
+```bash
+php artisan serve --host=localhost
+```
+
+Abrir el frontend siempre con `localhost` (no `127.0.0.1`), si no la cookie de sesión no funciona.
+
+---
+
+## Documentación funcional
+
+Los requerimientos, la arquitectura y la guía de diseño están en la carpeta `base de conocimiento/` (local, fuera de git).
